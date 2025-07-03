@@ -1,1 +1,4 @@
 Welcome to the pagamento-system21 wiki!
+
+Aqui você pode estudar o projeto e contribuir trabalhando no módulo que 
+escolher. 
