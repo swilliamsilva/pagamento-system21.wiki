@@ -1,51 +1,60 @@
 ## BRICS Pagamentos: Arquitetura Internacional 
+
 A arquitetura hexagonal nos ajuda a separar a lógica de negócio central (o "coração" do sistema) de suas interfaces externas (portas e adaptadores). Quando aplicamos isso ao contexto de microsserviços para o BRICS Pay, podemos identificar serviços que encapsulam funcionalidades específicas e se comunicam através dessas portas e adaptadores.
-________________________________________
+
+
 Microsserviços Essenciais para o BRICS Pay com Arquitetura Hexagonal
 Aqui estão alguns microsserviços importantes que seriam cruciais para o BRICS Pay, considerando a arquitetura hexagonal:
-________________________________________
+
+
 1. Microsserviço de Gestão de Contas e Participantes
 Este seria o coração do sistema, responsável pela gerenciamento das informações de todos os participantes (bancos, instituições financeiras, empresas e, eventualmente, usuários finais).
 •	Entidades Centrais: Contas, identificadores de participantes (e.g., códigos de banco, IBANs), saldos, limites de transação.
 •	Portas: API para criação/atualização de contas, API para consulta de saldos, eventos de mudança de status de conta.
 •	Adaptadores: Conectores para bancos de dados de clientes, sistemas de gerenciamento de identidade e acesso (IAM).
 •	Funções: Onboarding de novas instituições financeiras, gestão de KYC/AML (Conheça Seu Cliente/Antilavagem de Dinheiro) para participantes, manutenção de saldos agregados.
-________________________________________
+
+
 2. Microsserviço de Orquestração de Pagamentos
 O maestro das transações. Ele recebe requisições de pagamento, valida-as e orquestra o fluxo através de outros microsserviços.
 •	Entidades Centrais: Ordens de pagamento, status da transação.
 •	Portas: API de recebimento de pagamentos (e.g., REST, gRPC), filas de mensagens para pagamentos assíncronos.
 •	Adaptadores: Conectores para o Microsserviço de Validação, Microsserviço de Liquidação, Microsserviço de Notificação.
 •	Funções: Roteamento de transações, gerenciamento de estados da transação, retry de pagamentos falhos, tratamento de estornos.
-________________________________________
+
+
 3. Microsserviço de Validação e Compliance
 Essencial para a segurança e conformidade, este microsserviço verifica a validade e a legalidade de cada transação.
 •	Entidades Centrais: Regras de validação (negócio, técnica), políticas de compliance, dados de risco.
 •	Portas: API de validação de transação (síncrona), eventos de requisição de validação.
 •	Adaptadores: Conectores para bases de dados de sanções, serviços de score de risco, regras de negócio configuráveis.
 •	Funções: Validação de formato, verificação de fundos disponíveis, checagem contra listas de sanções (OFAC, etc.), detecção de fraudes.
-________________________________________
+
+
 4. Microsserviço de Liquidação e Câmbio
 Este é o serviço responsável pela movimentação real dos fundos e pelas conversões de moeda. Dada a ênfase na desdollarização e moedas locais, este microsserviço é particularmente crítico.
 •	Entidades Centrais: Lotes de liquidação, taxas de câmbio, posições de liquidez.
 •	Portas: API de solicitação de liquidação, API de consulta de taxas de câmbio.
 •	Adaptadores: Conectores para sistemas de liquidação bruta em tempo real (RTGS) dos bancos centrais, sistemas de gerenciamento de tesouraria, provedores de dados de câmbio.
 •	Funções: Agregação de transações para liquidação, cálculo de taxas de câmbio aplicáveis, registro de liquidações, gestão da liquidez multilateral ou bilateral.
-________________________________________
+
+
 5. Microsserviço de Notificação e Auditoria
 Fundamental para a transparência e rastreabilidade, ele gera e envia notificações sobre o status das transações e mantém um log auditável.
 •	Entidades Centrais: Eventos de transação, logs de auditoria.
 •	Portas: Eventos de conclusão de transação, API de consulta de logs.
 •	Adaptadores: Conectores para serviços de e-mail, SMS, filas de notificação, sistemas de log centralizado (e.g., ELK Stack), plataformas de relatórios.
 •	Funções: Notificação de sucesso/falha de transação, alertas sobre atividades suspeitas, geração de relatórios de auditoria, armazenamento de histórico de transações.
-________________________________________
+
+
 6. Microsserviço de Gerenciamento de Moedas Digitais (CBDC - Opcional/Futuro)
 Considerando o interesse crescente em CBDCs pelos países BRICS, este microsserviço facilitaria a integração com futuras moedas digitais de bancos centrais.
 •	Entidades Centrais: Endereços de carteiras digitais, tokens CBDC.
 •	Portas: API para interações com redes CBDC, eventos de transferência de CBDC.
 •	Adaptadores: Conectores para diferentes plataformas de CBDC (e.g., Hyperledger Fabric, Corda), sistemas de custódia de ativos digitais.
 •	Funções: Emissão e resgate de CBDCs, transferências on-chain, gerenciamento de chaves criptográficas.
-________________________________________
+
+
 Por que a Arquitetura Hexagonal Ajuda Aqui?
 A beleza da arquitetura hexagonal é que cada um desses microsserviços pode ser construído com sua própria lógica de domínio central desacoplada das tecnologias específicas usadas para sua comunicação (adaptadores).
 Por exemplo, o Microsserviço de Liquidação pode ter um adaptador para se conectar ao sistema RTGS do Brasil (PIX) e outro adaptador para o sistema da Índia, sem que a lógica central de liquidação precise ser alterada. Isso oferece a flexibilidade e a escalabilidade necessárias para um sistema de pagamentos internacional complexo como o BRICS Pay.
@@ -55,25 +64,28 @@ Essa abordagem não só atende às necessidades atuais do BRICS Pay, mas também
 
 
 ## Especificações para os Microsserviços do BRICS Pay (Java 21, Spring Boot 3.2, Hexagonal)
+
 Vamos detalhar as especificações para cada microsserviço que você deseja adicionar, focando em tecnologias, dependências e padrões, sempre com a mentalidade hexagonal em mente.
-________________________________________
+
+
 Estrutura de Projeto (Exemplo para um Microsserviço)
 Cada microsserviço seguirá uma estrutura semelhante, refletindo a arquitetura hexagonal:
+
 ├── src
 │   ├── main
 │   │   ├── java
 │   │   │   └── com
 │   │   │       └── bricspay
 │   │   │           └── <nome_microsservico>
-│   │   │               ├── adapter             // Implementações das portas (Drivers/Driven)
-│   │   │               │   ├── in              // Adaptadores de entrada (e.g., REST Controller)
-│   │   │               │   └── out             // Adaptadores de saída (e.g., JPA, Feign Client, Kafka Producer)
-│   │   │               ├── application         // Camada de Aplicação (Serviços de Aplicação)
-│   │   │               │   └── port            // Interfaces das portas (Drivers/Driven)
-│   │   │               │       ├── in          // Porta de entrada (Interface do serviço de aplicação)
-│   │   │               │       └── out         // Portas de saída (Interfaces de repositórios, clientes externos)
-│   │   │               └── domain              // Camada de Domínio (Lógica de Negócio Pura)
-│   │   │                   ├── model           // Entidades de domínio, Value Objects, Agregados
+│   │   │               ├── adapter // Impl. das portas (Drivers/Driven)
+│   │   │               │   ├── in  // Adaptadores de entrada 
+│   │   │               │   └── out // Adaptadores de saída 
+│   │   │               ├── application // Camada de Aplicação 
+│   │   │               │   └── port   // Intetf. das portas (Drivers/Driven)
+│   │   │               │       ├── in // Porta de entrada 
+│   │   │               │       └── out // Portas de saída 
+│   │   │               └── domain      // Camada de Domínio 
+│   │   │                   ├── model   // Entidades de domínio, 
 │   │   │                   └── service         // Serviços de Domínio
 │   │   └── resources
 │   │       ├── application.yml
@@ -84,8 +96,10 @@ Cada microsserviço seguirá uma estrutura semelhante, refletindo a arquitetura 
 │               └── bricspay
 │                   └── <nome_microsservico>
 └── pom.xml
-________________________________________
+
+
 Dependências Comuns (pom.xml)
+
 Para todos os microsserviços, você provavelmente terá estas dependências base:
 •	spring-boot-starter-web: Para expor endpoints REST.
 •	spring-boot-starter-data-jpa: Para persistência (se usar JPA).
@@ -97,9 +111,11 @@ Para todos os microsserviços, você provavelmente terá estas dependências bas
 •	Lombok: Para reduzir boilerplate (getters, setters, construtores).
 •	MapStruct: Para mapeamento de DTOs e entidades (altamente recomendado para performance e segurança de tipo).
 •	Módulo common: Seu módulo common com classes e utilitários compartilhados.
-________________________________________
+
+
 1. Microsserviço de Gestão de Contas e Participantes
-________________________________________
+
+
 Este serviço gerencia o ciclo de vida das contas, saldos e os participantes do sistema BRICS Pay.
 •	Nome Proposto: account-service ou participant-service
 •	Objetivo: Gerenciar informações de contas (internas/externas), saldos, dados de participantes (instituições financeiras, clientes), KYC/AML e limites.
@@ -130,9 +146,12 @@ o	Serviços de Domínio: AccountDomainService (lógica de validação de negóci
 o	spring.datasource.url, username, password
 o	Configurações de JPA (dialect, ddl-auto).
 o	Configurações de Kafka/AMQP (brokers, tópicos).
-________________________________________
+
+
+
 2. Microsserviço de Orquestração de Pagamentos
-________________________________________
+
+
 O "maestro" que recebe, valida e roteia as requisições de pagamento.
 •	Nome Proposto: payment-orchestration-service
 •	Objetivo: Receber solicitações de pagamento, validar requisitos básicos, orquestrar o fluxo através de outros microsserviços (validação, liquidação, notificação).
@@ -165,9 +184,11 @@ o	Serviços de Domínio: PaymentOrchestrator (lógica de sequência, tratamento 
 o	Configurações de Feign (timeouts, retry).
 o	Configurações de Kafka/AMQP.
 o	Redis (se usado).
-________________________________________
+
+
 3. Microsserviço de Validação e Compliance
-________________________________________
+
+
 Foca na conformidade e prevenção de fraudes.
 •	Nome Proposto: compliance-validation-service
 •	Objetivo: Realizar validações de negócio, anti-fraude, AML e sanções para cada transação.
@@ -197,9 +218,11 @@ o	Serviços de Domínio: ValidationEngine (lógica de aplicação de regras, orq
 •	Configuração (application.yml):
 o	Configurações de banco de dados.
 o	URLs de serviços externos de fraude/sanções.
-________________________________________
+
+
 4. Microsserviço de Liquidação e Câmbio
-________________________________________
+
+
 Essencial para as operações multi-moeda e a desdollarização.
 •	Nome Proposto: liquidation-exchange-service
 •	Objetivo: Realizar a liquidação dos fundos entre contas (internas/externas) e gerenciar as taxas de câmbio para conversões de moeda.
@@ -232,9 +255,11 @@ o	Configurações de banco de dados.
 o	URLs de provedores de câmbio externos.
 o	URLs dos sistemas de bancos centrais.
 o	Configurações de agendamento (@Scheduled).
-________________________________________
+
+
 5. Microsserviço de Notificação e Auditoria
-________________________________________
+
+
 Garante a transparência e a capacidade de rastreamento.
 •	Nome Proposto: notification-audit-service
 •	Objetivo: Enviar notificações (e-mail, SMS, push) e registrar todos os eventos para fins de auditoria e relatórios.
@@ -266,9 +291,11 @@ o	Configurações de Kafka/AMQP (consumidor).
 o	Configurações de e-mail (SMTP).
 o	Configurações de SMS (API keys).
 o	Configurações de MongoDB/Elasticsearch.
-________________________________________
+
+
 6. Microsserviço de Gerenciamento de Moedas Digitais (CBDC - Opcional/Futuro)
-________________________________________
+
+
 Projetado para ser um hub de integração com sistemas de CBDCs.
 •	Nome Proposto: cbdc-management-service
 •	Objetivo: Interagir com redes de CBDC, gerenciar endereços de carteiras, realizar emissão/resgate/transferência de CBDCs.
@@ -297,7 +324,9 @@ o	Serviços de Domínio: CBDCOrchestrator (lógica de interação com a blockcha
 o	URLs e credenciais de APIs de redes CBDC.
 o	Configurações de banco de dados.
 o	Configurações de gerenciamento de chaves.
-________________________________________
+
+
+
 Considerações Gerais para Todos os Microsserviços:
 •	APIs Restful: Padronize as APIs REST com JSON como formato de dados. Use DTOs claros para entrada e saída.
 •	Tratamento de Erros: Implemente um tratamento de erros global com ControllerAdvice para retornar mensagens de erro padronizadas e códigos de status HTTP apropriados.
