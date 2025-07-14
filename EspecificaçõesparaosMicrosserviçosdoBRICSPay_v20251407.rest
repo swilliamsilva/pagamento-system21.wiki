@@ -1,0 +1,308 @@
+## BRICS Pagamentos: Arquitetura Internacional 
+A arquitetura hexagonal nos ajuda a separar a lógica de negócio central (o "coração" do sistema) de suas interfaces externas (portas e adaptadores). Quando aplicamos isso ao contexto de microsserviços para o BRICS Pay, podemos identificar serviços que encapsulam funcionalidades específicas e se comunicam através dessas portas e adaptadores.
+________________________________________
+Microsserviços Essenciais para o BRICS Pay com Arquitetura Hexagonal
+Aqui estão alguns microsserviços importantes que seriam cruciais para o BRICS Pay, considerando a arquitetura hexagonal:
+________________________________________
+1. Microsserviço de Gestão de Contas e Participantes
+Este seria o coração do sistema, responsável pela gerenciamento das informações de todos os participantes (bancos, instituições financeiras, empresas e, eventualmente, usuários finais).
+•	Entidades Centrais: Contas, identificadores de participantes (e.g., códigos de banco, IBANs), saldos, limites de transação.
+•	Portas: API para criação/atualização de contas, API para consulta de saldos, eventos de mudança de status de conta.
+•	Adaptadores: Conectores para bancos de dados de clientes, sistemas de gerenciamento de identidade e acesso (IAM).
+•	Funções: Onboarding de novas instituições financeiras, gestão de KYC/AML (Conheça Seu Cliente/Antilavagem de Dinheiro) para participantes, manutenção de saldos agregados.
+________________________________________
+2. Microsserviço de Orquestração de Pagamentos
+O maestro das transações. Ele recebe requisições de pagamento, valida-as e orquestra o fluxo através de outros microsserviços.
+•	Entidades Centrais: Ordens de pagamento, status da transação.
+•	Portas: API de recebimento de pagamentos (e.g., REST, gRPC), filas de mensagens para pagamentos assíncronos.
+•	Adaptadores: Conectores para o Microsserviço de Validação, Microsserviço de Liquidação, Microsserviço de Notificação.
+•	Funções: Roteamento de transações, gerenciamento de estados da transação, retry de pagamentos falhos, tratamento de estornos.
+________________________________________
+3. Microsserviço de Validação e Compliance
+Essencial para a segurança e conformidade, este microsserviço verifica a validade e a legalidade de cada transação.
+•	Entidades Centrais: Regras de validação (negócio, técnica), políticas de compliance, dados de risco.
+•	Portas: API de validação de transação (síncrona), eventos de requisição de validação.
+•	Adaptadores: Conectores para bases de dados de sanções, serviços de score de risco, regras de negócio configuráveis.
+•	Funções: Validação de formato, verificação de fundos disponíveis, checagem contra listas de sanções (OFAC, etc.), detecção de fraudes.
+________________________________________
+4. Microsserviço de Liquidação e Câmbio
+Este é o serviço responsável pela movimentação real dos fundos e pelas conversões de moeda. Dada a ênfase na desdollarização e moedas locais, este microsserviço é particularmente crítico.
+•	Entidades Centrais: Lotes de liquidação, taxas de câmbio, posições de liquidez.
+•	Portas: API de solicitação de liquidação, API de consulta de taxas de câmbio.
+•	Adaptadores: Conectores para sistemas de liquidação bruta em tempo real (RTGS) dos bancos centrais, sistemas de gerenciamento de tesouraria, provedores de dados de câmbio.
+•	Funções: Agregação de transações para liquidação, cálculo de taxas de câmbio aplicáveis, registro de liquidações, gestão da liquidez multilateral ou bilateral.
+________________________________________
+5. Microsserviço de Notificação e Auditoria
+Fundamental para a transparência e rastreabilidade, ele gera e envia notificações sobre o status das transações e mantém um log auditável.
+•	Entidades Centrais: Eventos de transação, logs de auditoria.
+•	Portas: Eventos de conclusão de transação, API de consulta de logs.
+•	Adaptadores: Conectores para serviços de e-mail, SMS, filas de notificação, sistemas de log centralizado (e.g., ELK Stack), plataformas de relatórios.
+•	Funções: Notificação de sucesso/falha de transação, alertas sobre atividades suspeitas, geração de relatórios de auditoria, armazenamento de histórico de transações.
+________________________________________
+6. Microsserviço de Gerenciamento de Moedas Digitais (CBDC - Opcional/Futuro)
+Considerando o interesse crescente em CBDCs pelos países BRICS, este microsserviço facilitaria a integração com futuras moedas digitais de bancos centrais.
+•	Entidades Centrais: Endereços de carteiras digitais, tokens CBDC.
+•	Portas: API para interações com redes CBDC, eventos de transferência de CBDC.
+•	Adaptadores: Conectores para diferentes plataformas de CBDC (e.g., Hyperledger Fabric, Corda), sistemas de custódia de ativos digitais.
+•	Funções: Emissão e resgate de CBDCs, transferências on-chain, gerenciamento de chaves criptográficas.
+________________________________________
+Por que a Arquitetura Hexagonal Ajuda Aqui?
+A beleza da arquitetura hexagonal é que cada um desses microsserviços pode ser construído com sua própria lógica de domínio central desacoplada das tecnologias específicas usadas para sua comunicação (adaptadores).
+Por exemplo, o Microsserviço de Liquidação pode ter um adaptador para se conectar ao sistema RTGS do Brasil (PIX) e outro adaptador para o sistema da Índia, sem que a lógica central de liquidação precise ser alterada. Isso oferece a flexibilidade e a escalabilidade necessárias para um sistema de pagamentos internacional complexo como o BRICS Pay.
+Isso também facilita a evolução do sistema. Se uma nova forma de pagamento (ex: QR Code universal) surgir, basta criar um novo adaptador para a porta de recebimento de pagamentos no Microsserviço de Orquestração, sem impactar o resto do sistema.
+Essa abordagem não só atende às necessidades atuais do BRICS Pay, mas também o prepara para futuras inovações e integrações em um cenário financeiro global em constante mudança.
+
+
+
+## Especificações para os Microsserviços do BRICS Pay (Java 21, Spring Boot 3.2, Hexagonal)
+Vamos detalhar as especificações para cada microsserviço que você deseja adicionar, focando em tecnologias, dependências e padrões, sempre com a mentalidade hexagonal em mente.
+________________________________________
+Estrutura de Projeto (Exemplo para um Microsserviço)
+Cada microsserviço seguirá uma estrutura semelhante, refletindo a arquitetura hexagonal:
+├── src
+│   ├── main
+│   │   ├── java
+│   │   │   └── com
+│   │   │       └── bricspay
+│   │   │           └── <nome_microsservico>
+│   │   │               ├── adapter             // Implementações das portas (Drivers/Driven)
+│   │   │               │   ├── in              // Adaptadores de entrada (e.g., REST Controller)
+│   │   │               │   └── out             // Adaptadores de saída (e.g., JPA, Feign Client, Kafka Producer)
+│   │   │               ├── application         // Camada de Aplicação (Serviços de Aplicação)
+│   │   │               │   └── port            // Interfaces das portas (Drivers/Driven)
+│   │   │               │       ├── in          // Porta de entrada (Interface do serviço de aplicação)
+│   │   │               │       └── out         // Portas de saída (Interfaces de repositórios, clientes externos)
+│   │   │               └── domain              // Camada de Domínio (Lógica de Negócio Pura)
+│   │   │                   ├── model           // Entidades de domínio, Value Objects, Agregados
+│   │   │                   └── service         // Serviços de Domínio
+│   │   └── resources
+│   │       ├── application.yml
+│   │       └── logback-spring.xml
+│   └── test
+│       └── java
+│           └── com
+│               └── bricspay
+│                   └── <nome_microsservico>
+└── pom.xml
+________________________________________
+Dependências Comuns (pom.xml)
+Para todos os microsserviços, você provavelmente terá estas dependências base:
+•	spring-boot-starter-web: Para expor endpoints REST.
+•	spring-boot-starter-data-jpa: Para persistência (se usar JPA).
+•	spring-boot-starter-validation: Para validação de DTOs e entidades.
+•	spring-boot-starter-actuator: Para monitoramento e métricas.
+•	spring-boot-starter-security: Para segurança (se houver autenticação/autorização interna).
+•	spring-cloud-starter-netflix-eureka-client: Para registro e descoberta de serviços (se usar Eureka).
+•	spring-cloud-starter-config: Para configuração centralizada (se usar Spring Cloud Config).
+•	Lombok: Para reduzir boilerplate (getters, setters, construtores).
+•	MapStruct: Para mapeamento de DTOs e entidades (altamente recomendado para performance e segurança de tipo).
+•	Módulo common: Seu módulo common com classes e utilitários compartilhados.
+________________________________________
+1. Microsserviço de Gestão de Contas e Participantes
+________________________________________
+Este serviço gerencia o ciclo de vida das contas, saldos e os participantes do sistema BRICS Pay.
+•	Nome Proposto: account-service ou participant-service
+•	Objetivo: Gerenciar informações de contas (internas/externas), saldos, dados de participantes (instituições financeiras, clientes), KYC/AML e limites.
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring Data JPA: Para persistência de dados.
+o	PostgreSQL: Banco de dados relacional robusto e escalável.
+o	Spring Cloud Feign: Para comunicação síncrona com o serviço de segurança (se for separado).
+o	Spring AMQP / Kafka Streams: Para eventos assíncronos (e.g., notificação de atualização de saldo para outros serviços).
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): AccountManagementUseCase
+	Métodos: createAccount(), updateAccount(), getAccountDetails(), updateBalance(), registerParticipant().
+o	Adaptadores de Entrada (in): AccountController (REST)
+	Endpoints: /accounts, /participants, /accounts/{id}/balance.
+	Validação de entrada com @Valid e DTOs.
+o	Portas de Saída (out):
+	AccountRepositoryPort: Interface para persistência de Account e Participant.
+	ExternalKYCServicePort: Interface para integração com serviços KYC/AML externos.
+	BalanceUpdateEventPublisherPort: Interface para publicação de eventos de atualização de saldo.
+o	Adaptadores de Saída (out):
+	AccountRepositoryAdapter (JPA): Implementa AccountRepositoryPort.
+	ExternalKYCServiceFeignClient: Implementa ExternalKYCServicePort (usando Feign).
+	KafkaBalanceUpdatePublisher: Implementa BalanceUpdateEventPublisherPort (usando Spring Kafka/AMQP).
+•	Domínio:
+o	Modelos: Account, Participant, BalanceEntry, KYCStatus.
+o	Serviços de Domínio: AccountDomainService (lógica de validação de negócios, gerenciamento de ciclo de vida).
+•	Configuração (application.yml):
+o	spring.datasource.url, username, password
+o	Configurações de JPA (dialect, ddl-auto).
+o	Configurações de Kafka/AMQP (brokers, tópicos).
+________________________________________
+2. Microsserviço de Orquestração de Pagamentos
+________________________________________
+O "maestro" que recebe, valida e roteia as requisições de pagamento.
+•	Nome Proposto: payment-orchestration-service
+•	Objetivo: Receber solicitações de pagamento, validar requisitos básicos, orquestrar o fluxo através de outros microsserviços (validação, liquidação, notificação).
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring WebFlux: Pode ser útil para lidar com um alto volume de requisições de forma reativa.
+o	Spring Cloud Feign: Para chamadas síncronas a outros microsserviços (Validação, Liquidação).
+o	Spring AMQP / Kafka Streams: Para comunicação assíncrona (e.g., eventos de pagamento, retorno de status).
+o	Redis: Para cache de curta duração ou gerenciamento de estado de transações (opcional, dependendo do volume e complexidade).
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): PaymentProcessingUseCase
+	Métodos: processPayment(), getPaymentStatus().
+o	Adaptadores de Entrada (in): PaymentController (REST ou Reactive)
+	Endpoints: /payments/initiate, /payments/{id}/status.
+	DTOs de requisição de pagamento.
+o	Portas de Saída (out):
+	ValidationServicePort: Interface para chamar o serviço de validação.
+	LiquidationServicePort: Interface para chamar o serviço de liquidação.
+	NotificationEventPublisherPort: Interface para publicar eventos de notificação.
+	PaymentRepositoryPort: Interface para persistência do estado da transação (opcional, para resiliência).
+o	Adaptadores de Saída (out):
+	ValidationServiceFeignClient: Implementa ValidationServicePort (Feign).
+	LiquidationServiceFeignClient: Implementa LiquidationServicePort (Feign).
+	KafkaNotificationPublisher: Implementa NotificationEventPublisherPort.
+	PaymentTransactionRepositoryAdapter (JPA ou NoSQL): Persiste PaymentTransaction.
+•	Domínio:
+o	Modelos: PaymentRequest, PaymentTransaction, PaymentStatus.
+o	Serviços de Domínio: PaymentOrchestrator (lógica de sequência, tratamento de erros, idempotência).
+•	Configuração (application.yml):
+o	Configurações de Feign (timeouts, retry).
+o	Configurações de Kafka/AMQP.
+o	Redis (se usado).
+________________________________________
+3. Microsserviço de Validação e Compliance
+________________________________________
+Foca na conformidade e prevenção de fraudes.
+•	Nome Proposto: compliance-validation-service
+•	Objetivo: Realizar validações de negócio, anti-fraude, AML e sanções para cada transação.
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring Data JPA: Para regras de validação configuráveis.
+o	PostgreSQL: Banco de dados para regras e listas de sanções.
+o	Drools / OpenRewrite (opcional): Para um motor de regras de negócio mais complexo.
+o	Spring Cloud Feign: Para integrar com serviços de dados externos (e.g., score de crédito, listas de sanções).
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): TransactionValidationUseCase
+	Métodos: validateTransaction().
+o	Adaptadores de Entrada (in): ValidationController (REST)
+	Endpoint: /transactions/validate.
+	DTO de requisição de validação.
+o	Portas de Saída (out):
+	SanctionListRepositoryPort: Interface para buscar listas de sanções.
+	FraudDetectionServicePort: Interface para chamar um serviço de detecção de fraude.
+	ValidationRuleRepositoryPort: Interface para buscar regras de validação configuráveis.
+o	Adaptadores de Saída (out):
+	JpaSanctionListRepository: Implementa SanctionListRepositoryPort.
+	ExternalFraudDetectionFeignClient: Implementa FraudDetectionServicePort.
+	JpaValidationRuleRepository: Implementa ValidationRuleRepositoryPort.
+•	Domínio:
+o	Modelos: ValidationResult, ValidationRule, SanctionEntry.
+o	Serviços de Domínio: ValidationEngine (lógica de aplicação de regras, orquestração de validações).
+•	Configuração (application.yml):
+o	Configurações de banco de dados.
+o	URLs de serviços externos de fraude/sanções.
+________________________________________
+4. Microsserviço de Liquidação e Câmbio
+________________________________________
+Essencial para as operações multi-moeda e a desdollarização.
+•	Nome Proposto: liquidation-exchange-service
+•	Objetivo: Realizar a liquidação dos fundos entre contas (internas/externas) e gerenciar as taxas de câmbio para conversões de moeda.
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring Data JPA: Para registro de liquidações e taxas de câmbio.
+o	PostgreSQL: Banco de dados.
+o	Spring Cloud Feign: Para comunicação com serviços de Banco Central ou provedores de liquidez.
+o	Scheduler (Spring @Scheduled): Para atualização periódica de taxas de câmbio.
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): LiquidationUseCase
+	Métodos: performLiquidation(), getExchangeRate().
+o	Adaptadores de Entrada (in): LiquidationController (REST)
+	Endpoints: /liquidation/perform, /exchange-rates.
+o	Portas de Saída (out):
+	LiquidationRecordRepositoryPort: Interface para persistir registros de liquidação.
+	ExchangeRateProviderPort: Interface para obter taxas de câmbio (internas ou externas).
+	CentralBankConnectorPort: Interface para interação com sistemas de liquidação de bancos centrais.
+	AccountServicePort: Interface para atualizar saldos no account-service.
+o	Adaptadores de Saída (out):
+	JpaLiquidationRecordRepository: Implementa LiquidationRecordRepositoryPort.
+	ExternalExchangeRateProvider (Feign ou API externa): Implementa ExchangeRateProviderPort.
+	CentralBankRTGSAdapter (Feign ou mensageria específica): Implementa CentralBankConnectorPort.
+	AccountServiceFeignClient: Implementa AccountServicePort.
+•	Domínio:
+o	Modelos: LiquidationRecord, ExchangeRate, CurrencyPair.
+o	Serviços de Domínio: LiquidationEngine (lógica de liquidação, arbitragem de câmbio, cálculo de taxas).
+•	Configuração (application.yml):
+o	Configurações de banco de dados.
+o	URLs de provedores de câmbio externos.
+o	URLs dos sistemas de bancos centrais.
+o	Configurações de agendamento (@Scheduled).
+________________________________________
+5. Microsserviço de Notificação e Auditoria
+________________________________________
+Garante a transparência e a capacidade de rastreamento.
+•	Nome Proposto: notification-audit-service
+•	Objetivo: Enviar notificações (e-mail, SMS, push) e registrar todos os eventos para fins de auditoria e relatórios.
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring AMQP / Kafka Streams: Principalmente para consumo de eventos.
+o	Spring Data MongoDB / Elasticsearch: Para logs de auditoria (melhor para grandes volumes de dados não estruturados) ou para notificações.
+o	JavaMailSender: Para envio de e-mails.
+o	Twilio/Vonage SDK: Para envio de SMS (se aplicável).
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): NotificationUseCase
+	Métodos: sendNotification(), logAuditEvent().
+o	Adaptadores de Entrada (in): NotificationEventListener (Kafka/AMQP Consumer)
+	Escuta eventos de outros serviços (e.g., PaymentCompletedEvent, AccountUpdatedEvent).
+	Endpoint REST /audit/log para logs síncronos (raro, preferir assíncrono).
+o	Portas de Saída (out):
+	EmailSenderPort: Interface para envio de e-mails.
+	SmsSenderPort: Interface para envio de SMS.
+	AuditLogRepositoryPort: Interface para persistir logs de auditoria.
+o	Adaptadores de Saída (out):
+	JavaMailSenderAdapter: Implementa EmailSenderPort.
+	TwilioSmsSenderAdapter: Implementa SmsSenderPort.
+	MongoAuditLogRepository / ElasticsearchAuditLogRepository: Implementam AuditLogRepositoryPort.
+•	Domínio:
+o	Modelos: NotificationMessage, AuditEvent.
+o	Serviços de Domínio: NotificationDispatcher (lógica de roteamento de notificações), AuditLogger (formatação e persistência de logs).
+•	Configuração (application.yml):
+o	Configurações de Kafka/AMQP (consumidor).
+o	Configurações de e-mail (SMTP).
+o	Configurações de SMS (API keys).
+o	Configurações de MongoDB/Elasticsearch.
+________________________________________
+6. Microsserviço de Gerenciamento de Moedas Digitais (CBDC - Opcional/Futuro)
+________________________________________
+Projetado para ser um hub de integração com sistemas de CBDCs.
+•	Nome Proposto: cbdc-management-service
+•	Objetivo: Interagir com redes de CBDC, gerenciar endereços de carteiras, realizar emissão/resgate/transferência de CBDCs.
+Especificações:
+•	Tecnologias/Dependências:
+o	Spring WebClient / Feign: Para interagir com APIs de redes CBDC.
+o	Spring Data MongoDB / PostgreSQL: Para persistência de informações de carteiras e histórico de transações on-chain.
+o	SDKs específicos de CBDC (se disponíveis): Para interagir com redes como Hyperledger Fabric, Corda, ou redes de bancos centrais.
+•	Portas e Adaptadores:
+o	Porta de Entrada (in): CBDCInteractionUseCase
+	Métodos: issueCBDC(), redeemCBDC(), transferCBDC(), getWalletBalance().
+o	Adaptadores de Entrada (in): CBDCController (REST)
+	Endpoints: /cbdc/issue, /cbdc/transfer, /cbdc/wallets/{id}/balance.
+o	Portas de Saída (out):
+	CBDCNetworkConnectorPort: Interface para interagir com a rede CBDC.
+	CBDCWalletRepositoryPort: Interface para persistir informações de carteiras CBDC.
+	KeyManagementServicePort: Interface para serviço de gerenciamento de chaves (se for externo).
+o	Adaptadores de Saída (out):
+	HyperledgerFabricAdapter / CordaAdapter: Implementam CBDCNetworkConnectorPort (usando SDKs ou WebClient).
+	MongoCBDCWalletRepository: Implementa CBDCWalletRepositoryPort.
+	ExternalKeyManagementFeignClient: Implementa KeyManagementServicePort.
+•	Domínio:
+o	Modelos: CBDCWallet, CBDCTransaction, CBDCAsset.
+o	Serviços de Domínio: CBDCOrchestrator (lógica de interação com a blockchain, validação de transações on-chain).
+•	Configuração (application.yml):
+o	URLs e credenciais de APIs de redes CBDC.
+o	Configurações de banco de dados.
+o	Configurações de gerenciamento de chaves.
+________________________________________
+Considerações Gerais para Todos os Microsserviços:
+•	APIs Restful: Padronize as APIs REST com JSON como formato de dados. Use DTOs claros para entrada e saída.
+•	Tratamento de Erros: Implemente um tratamento de erros global com ControllerAdvice para retornar mensagens de erro padronizadas e códigos de status HTTP apropriados.
+•	Observabilidade: Configure logs (SLF4J/Logback), métricas (Micrometer/Prometheus) e tracing distribuído (OpenTelemetry/Zipkin) para cada serviço.
+•	Testes: Foque em testes unitários para a camada de domínio, testes de integração para as portas/adaptadores e testes de ponta a ponta. Use JUnit 5, Mockito.
+•	Segurança: Implemente autenticação e autorização (OAuth2/JWT) via API Gateway. Dentro dos microsserviços, valide tokens e use autorização baseada em escopos/roles.
+•	Idempotência: Garanta que as operações críticas sejam idempotentes para evitar duplicações em caso de retries.
+•	Contrato First: Considere definir contratos de API (OpenAPI/Swagger) primeiro e gerá-los para manter a consistência.
